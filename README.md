@@ -123,6 +123,28 @@ cd frontend && npm run build
 
 ---
 
+## 🧠 Retrieval-Augmented Generation (RAG)
+
+Ask Trovi uses a persistent **ChromaDB** vector collection to retrieve catalog products by semantic similarity, including natural-language and descriptive queries that may not share exact keywords.
+
+- Product documents are built from the verified catalog name, brand, category, description, specifications, attributes, badge, and organic status.
+- The collection is synchronized incrementally: changed products are re-embedded and deleted products are removed.
+- ChromaDB returns ranked product IDs only. Trovi reloads the matching records from SQLite, where category, brand, price, rating, and organic filters remain authoritative.
+- If the vector store or its embedding runtime is unavailable, product search falls back to the existing SQL keyword search.
+- The local ChromaDB index is generated data and must not be committed.
+
+The first semantic search initializes ChromaDB's default embedding model and may require internet access to download it.
+
+Configuration (optional; defaults shown in `.env.example`):
+
+| Variable | Purpose |
+|---|---|
+| `CHROMA_PERSIST_DIRECTORY` | Persistent vector-store directory |
+| `CHROMA_COLLECTION_NAME` | ChromaDB collection name |
+| `CHROMA_TOP_K` | Maximum semantic candidates before SQL filtering |
+
+Install dependencies with `pip install -r backend/requirements.txt`. Existing SQLite catalog data remains the source of truth; no database migration is required.
+
 ## 🔒 Security
 
 Trovi enforces strict credential isolation and security best practices:

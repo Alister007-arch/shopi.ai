@@ -13,6 +13,9 @@ ENV/
 htmlcov/
 
 # SQLite & Databases (Generated locally or via migrations)
+data/chroma/
+backend/data/chroma/
+
 backend/shopai.db
 *.db
 *.sqlite
