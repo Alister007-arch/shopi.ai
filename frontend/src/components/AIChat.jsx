@@ -322,7 +322,7 @@ export default function AIChat({
     // Resolve current customer name, email, and saved delivery address
     const custName = currentUser?.full_name || 'Aarav Sharma';
     const custEmail = currentUser?.email || localStorage.getItem('moss_customer_email') || 'shopper@trovi.internal';
-    const custAddress = localStorage.getItem('moss_selected_address') || 'Flat 402, Green Park Avenue, 12th Main Road, Indiranagar, Bengaluru - 560038';
+    const custAddress = localStorage.getItem('moss_selected_address') || '';
 
     const token = localStorage.getItem('moss_auth_token');
     const effectiveThreadId = currentUser?.id ? `user_${currentUser.id}_session` : threadId;
@@ -479,14 +479,14 @@ export default function AIChat({
         .join(', ');
       const shippingAddress = {
         recipient_name: savedAddress.name || currentUser?.full_name || '',
-        phone: String(savedAddress.phone || '').replace(/\\D/g, ''),
+        phone: String(savedAddress.phone || '').replace(/\D/g, ''),
         postal_code: String(savedAddress.pinCode || '').trim(),
         street_address: streetAddress,
         city: String(savedAddress.city || '').trim(),
         state: String(savedAddress.state || '').trim(),
       };
-      if (!shippingAddress.recipient_name || !/^[6-9]\\d{9}$/.test(shippingAddress.phone)
-        || !/^\\d{6}$/.test(shippingAddress.postal_code) || shippingAddress.street_address.length < 5
+      if (!shippingAddress.recipient_name || !/^[6-9]\d{9}$/.test(shippingAddress.phone)
+        || !/^\d{6}$/.test(shippingAddress.postal_code) || shippingAddress.street_address.length < 5
         || shippingAddress.city.length < 2 || shippingAddress.state.length < 2) {
         throw new Error('Your saved delivery address is incomplete. Update recipient name, valid 10-digit phone, street address, city, state and 6-digit PIN in Profile → Addresses.');
       }
