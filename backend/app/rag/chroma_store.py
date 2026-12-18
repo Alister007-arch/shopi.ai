@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List
 
@@ -17,6 +18,7 @@ logger = logging.getLogger("trovi.rag")
 _LOCK = threading.RLock()
 _CLIENT = None
 _COLLECTION = None
+_LAST_SYNC_AT = 0.0
 
 
 def _persist_directory() -> str:
@@ -129,9 +131,15 @@ def semantic_product_ids(
         return []
 
     configured_top_k = top_k or int(os.getenv("CHROMA_TOP_K", "30"))
+    max_distance = float(os.getenv("CHROMA_MAX_DISTANCE", "0.75"))
+    sync_interval = max(0, int(os.getenv("CHROMA_SYNC_INTERVAL_SECONDS", "60")))
+    global _LAST_SYNC_AT
     with _LOCK:
         collection = _get_collection()
-        _sync_catalog(collection, products)
+        now = time.monotonic()
+        if not _LAST_SYNC_AT or now - _LAST_SYNC_AT >= sync_interval:
+            _sync_catalog(collection, products)
+            _LAST_SYNC_AT = now
         count = collection.count()
         if count == 0:
             return []
@@ -142,7 +150,12 @@ def semantic_product_ids(
         )
 
     ranked_ids: List[int] = []
-    for raw_id in (result.get("ids") or [[]])[0]:
+    raw_ids = (result.get("ids") or [[]])[0]
+    distances = (result.get("distances") or [[]])[0]
+    for index, raw_id in enumerate(raw_ids):
+        distance = distances[index] if index < len(distances) else None
+        if distance is not None and float(distance) > max_distance:
+            continue
         try:
             ranked_ids.append(int(raw_id))
         except (TypeError, ValueError):
