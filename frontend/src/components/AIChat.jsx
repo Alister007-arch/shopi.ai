@@ -10,6 +10,31 @@ import OrderActionCard from './OrderActionCard';
 import { API_BASE } from '../config';
 import { BRAND } from '../config/brand';
 
+const getBundleTotalInr = (bundle) => {
+  const declaredTotal = Number(bundle?.total_inr);
+  if (Number.isFinite(declaredTotal) && declaredTotal > 0) return declaredTotal;
+  return (bundle?.items || []).reduce((sum, item) => {
+    const lineTotal = Number(item.total_inr);
+    const unitPrice = Number(item.unit_price_inr);
+    const quantity = Number(item.quantity) || 1;
+    return sum + (Number.isFinite(lineTotal) && lineTotal > 0 ? lineTotal : (Number.isFinite(unitPrice) ? unitPrice * quantity : 0));
+  }, 0);
+};
+
+const formatApiError = (detail, fallback) => {
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((item) => {
+      const location = Array.isArray(item?.loc) ? item.loc.filter((part) => part !== 'body').join('.') : '';
+      return [location, item?.msg || item?.message].filter(Boolean).join(': ');
+    }).filter(Boolean).join('; ') || fallback;
+  }
+  if (detail && typeof detail === 'object') {
+    return detail.message || detail.msg || detail.error || JSON.stringify(detail);
+  }
+  return fallback;
+};
+
 const SUGGESTIONS = [
   "💻 Laptops for coding with 32GB RAM under ₹80k",
   "🍯 Pure wild honey & rolled oats with price per 100g",
@@ -419,13 +444,55 @@ export default function AIChat({
     }
     setIsLoading(true);
     try {
-      const itemsPayload = bundle.items.map((it) => ({
-        product_id: it.product_id,
-        quantity: it.quantity,
-      }));
+      const itemsPayload = (bundle.items || []).map((it) => ({
+        product_id: Number(it.product_id),
+        quantity: Number(it.quantity) || 1,
+      })).filter((it) => Number.isInteger(it.product_id) && it.product_id > 0);
+
+      if (!itemsPayload.length) {
+        throw new Error('This order draft has no valid product IDs. Please ask Trovi to rebuild the order before confirming.');
+      }
+
+      const token = localStorage.getItem('moss_auth_token');
+      if (!token) {
+        if (onOpenAuthModal) onOpenAuthModal({ message: 'Sign in to place your order', returnTo: 'chat' });
+        return;
+      }
+
+      // Always use the authenticated account's saved default address.
+      // Never silently fall back to the demo Bengaluru address.
+      const addressRes = await fetch(`${API_BASE}/api/user/addresses`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      const addressData = await addressRes.json().catch(() => ({}));
+      if (!addressRes.ok) {
+        throw new Error(formatApiError(addressData.detail, `Could not load saved delivery addresses (HTTP ${addressRes.status}).`));
+      }
+      const savedAddress = (addressData.addresses || []).find((address) => address.isDefault) || (addressData.addresses || [])[0];
+      if (!savedAddress) {
+        throw new Error('No saved delivery address found. Open Profile → Addresses, add your address with phone number and PIN code, then try checkout again.');
+      }
+
+      const streetAddress = [savedAddress.flat, savedAddress.street, savedAddress.landmark]
+        .map((part) => (part || '').trim())
+        .filter(Boolean)
+        .join(', ');
+      const shippingAddress = {
+        recipient_name: savedAddress.name || currentUser?.full_name || '',
+        phone: String(savedAddress.phone || '').replace(/\\D/g, ''),
+        postal_code: String(savedAddress.pinCode || '').trim(),
+        street_address: streetAddress,
+        city: String(savedAddress.city || '').trim(),
+        state: String(savedAddress.state || '').trim(),
+      };
+      if (!shippingAddress.recipient_name || !/^[6-9]\\d{9}$/.test(shippingAddress.phone)
+        || !/^\\d{6}$/.test(shippingAddress.postal_code) || shippingAddress.street_address.length < 5
+        || shippingAddress.city.length < 2 || shippingAddress.state.length < 2) {
+        throw new Error('Your saved delivery address is incomplete. Update recipient name, valid 10-digit phone, street address, city, state and 6-digit PIN in Profile → Addresses.');
+      }
 
       const idempotencyKey = `idemp_bundle_${threadId}_${Date.now()}`;
-      const token = localStorage.getItem('moss_auth_token');
+      const bundleTotalInr = getBundleTotalInr(bundle);
 
       const res = await fetch(`${API_BASE}/api/order/checkout`, {
         method: 'POST',
@@ -436,9 +503,10 @@ export default function AIChat({
         },
         body: JSON.stringify({
           items: itemsPayload,
-          customer_name: currentUser?.full_name || bundle.customer_name || 'Online Shopper',
+          customer_name: shippingAddress.recipient_name,
+          shipping_address: shippingAddress,
           idempotency_key: idempotencyKey,
-          target_budget_inr: bundle.total_inr || undefined,
+          target_budget_inr: bundleTotalInr > 0 ? bundleTotalInr : undefined,
           budget_approved: true,
         }),
       });
@@ -452,7 +520,7 @@ export default function AIChat({
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.detail || `Checkout failed (HTTP ${res.status})`);
+        throw new Error(formatApiError(errData.detail, `Checkout failed (HTTP ${res.status})`));
       }
       const orderRes = await res.json();
 
@@ -490,7 +558,7 @@ export default function AIChat({
       setMessages((prev) => [...prev, confirmMsg]);
     } catch (e) {
       console.error('Order checkout error:', e);
-      alert(`Checkout failed: ${e.message}`);
+      alert(`Checkout failed: ${e.message || 'Unknown checkout error'}`);
     } finally {
       setIsLoading(false);
     }
@@ -1063,7 +1131,7 @@ export default function AIChat({
                     <div>
                       <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Grand Total Payable:</span>
                       <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--mint-primary)' }}>
-                        ₹{(Number(msg.order_bundle.total_inr) || 0).toLocaleString('en-IN')}
+                        ₹{getBundleTotalInr(msg.order_bundle).toLocaleString('en-IN')}
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: 6 }}>
                           (${Number(msg.order_bundle.total_usd || 0).toFixed(2)})
                         </span>
