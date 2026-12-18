@@ -1,8 +1,7 @@
 """Persistent ChromaDB-backed semantic retrieval for Trovi's product catalog.
 
-The SQL catalog remains the source of truth for prices, stock, ratings and filters.
-ChromaDB only supplies semantic candidate IDs; final product data is always reloaded
-from SQLite before it is shown to the shopper.
+SQLite remains the source of truth for product details, prices, stock and filters.
+ChromaDB supplies ranked candidate IDs; final records are always reloaded from SQL.
 """
 from __future__ import annotations
 
@@ -15,7 +14,6 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List
 
 logger = logging.getLogger("trovi.rag")
-
 _LOCK = threading.RLock()
 _CLIENT = None
 _COLLECTION = None
@@ -26,19 +24,19 @@ def _persist_directory() -> str:
     if configured:
         return os.path.abspath(configured)
     return os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "..", "..", "data", "chroma")
+        os.path.join(os.path.dirname(__file__), "..", "..", "..", "data", "chroma")
     )
 
 
 def _document(product: Dict[str, Any]) -> str:
-    """Create a rich searchable document from verified catalog fields."""
-    attributes = product.get("attributes") or {}
+    """Build a searchable document from verified catalog fields."""
+    attributes: Any = product.get("attributes") or {}
     if isinstance(attributes, str):
         try:
             attributes = json.loads(attributes)
         except (TypeError, ValueError):
             pass
-    parts = [
+    fields = [
         f"Product: {product.get('name', '')}",
         f"Brand: {product.get('brand', '')}",
         f"Category: {product.get('category', '')}",
@@ -49,30 +47,36 @@ def _document(product: Dict[str, Any]) -> str:
         f"Badge: {product.get('badge', '') or ''}",
         f"Organic: {'yes' if product.get('is_organic') else 'no'}",
     ]
-    return "\n".join(part for part in parts if part.strip())
+    return "\n".join(value for value in fields if value.strip())
+
+
+def _metadata(product: Dict[str, Any], digest: str) -> Dict[str, str]:
+    return {
+        "content_hash": digest,
+        "name": str(product.get("name") or "")[:500],
+        "category": str(product.get("category") or "")[:200],
+        "brand": str(product.get("brand") or "")[:200],
+    }
 
 
 def _get_collection():
-    """Initialize the persistent collection lazily so app import stays lightweight."""
+    """Initialize ChromaDB lazily so importing the API does not download models."""
     global _CLIENT, _COLLECTION
-    if _COLLECTION is not None:
-        return _COLLECTION
+    if _COLLECTION is None:
+        import chromadb
 
-    import chromadb
-
-    Path(_persist_directory()).mkdir(parents=True, exist_ok=True)
-    _CLIENT = chromadb.PersistentClient(path=_persist_directory())
-    collection_name = os.getenv("CHROMA_COLLECTION_NAME", "trovi_products")
-    _COLLECTION = _CLIENT.get_or_create_collection(
-        name=collection_name,
-        metadata={"hnsw:space": "cosine"},
-    )
+        Path(_persist_directory()).mkdir(parents=True, exist_ok=True)
+        _CLIENT = chromadb.PersistentClient(path=_persist_directory())
+        _COLLECTION = _CLIENT.get_or_create_collection(
+            name=os.getenv("CHROMA_COLLECTION_NAME", "trovi_products"),
+            metadata={"hnsw:space": "cosine"},
+        )
     return _COLLECTION
 
 
 def _sync_catalog(collection, products: Iterable[Dict[str, Any]]) -> int:
-    """Upsert changed products and remove deleted catalog records."""
-    product_list = list(products)
+    """Index new/changed products and remove records deleted from the SQL catalog."""
+    product_list = [p for p in products if p.get("id") is not None]
     existing = collection.get(include=["metadatas"])
     existing_ids = set(existing.get("ids") or [])
     existing_metadata = existing.get("metadatas") or []
@@ -81,89 +85,66 @@ def _sync_catalog(collection, products: Iterable[Dict[str, Any]]) -> int:
         for product_id, metadata in zip(existing.get("ids") or [], existing_metadata)
     }
 
-    ids: List[str] = []
-    documents: List[str] = []
-    metadatas: List[Dict[str, Any]] = []
+    changed_ids: List[str] = []
+    changed_documents: List[str] = []
+    changed_metadatas: List[Dict[str, str]] = []
+    current_ids = set()
+
     for product in product_list:
-        product_id = str(product.get("id", "")).strip()
-        if not product_id:
-            continue
+        product_id = str(product["id"])
+        current_ids.add(product_id)
         document = _document(product)
         digest = hashlib.sha256(document.encode("utf-8")).hexdigest()
-        ids.append(product_id)
         if known_hashes.get(product_id) == digest:
             continue
-        documents.append(document)
-        metadatas.append({
-            "content_hash": digest,
-            "name": str(product.get("name") or "")[:500],
-            "category": str(product.get("category") or "")[:200],
-            "brand": str(product.get("brand") or "")[:200],
-        })
+        changed_ids.append(product_id)
+        changed_documents.append(document)
+        changed_metadatas.append(_metadata(product, digest))
 
-    changed_ids = [
-        str(product.get("id", "")).strip()
-        for product in product_list
-        if str(product.get("id", "")).strip()
-        and known_hashes.get(str(product.get("id", "")).strip())
-        != hashlib.sha256(_document(product).encode("utf-8")).hexdigest()
-    ]
     if changed_ids:
-        changed_documents = []
-        changed_metadatas = []
-        for product in product_list:
-            product_id = str(product.get("id", "")).strip()
-            if product_id in set(changed_ids):
-                document = _document(product)
-                digest = hashlib.sha256(document.encode("utf-8")).hexdigest()
-                changed_documents.append(document)
-                changed_metadatas.append({
-                    "content_hash": digest,
-                    "name": str(product.get("name") or "")[:500],
-                    "category": str(product.get("category") or "")[:200],
-                    "brand": str(product.get("brand") or "")[:200],
-                })
         collection.upsert(
             ids=changed_ids,
             documents=changed_documents,
             metadatas=changed_metadatas,
         )
 
-    stale_ids = existing_ids - set(ids)
+    stale_ids = existing_ids - current_ids
     if stale_ids:
         collection.delete(ids=sorted(stale_ids))
-    return len(ids)
+    return len(current_ids)
 
 
 def semantic_product_ids(
     query: str,
     products: List[Dict[str, Any]],
-    top_k: int = 30,
+    top_k: int | None = None,
 ) -> List[int]:
-    """Return ranked catalog IDs for a natural-language query.
+    """Return product IDs ranked by semantic similarity to a shopper's query.
 
-    Raises on Chroma/embedding failures so the caller can transparently fall back
-    to the existing deterministic SQL search.
+    ChromaDB/embedding errors are intentionally raised to the caller, which can
+    fall back to Trovi's existing SQL keyword search.
     """
     clean_query = (query or "").strip()
     if not clean_query or not products:
         return []
 
+    configured_top_k = top_k or int(os.getenv("CHROMA_TOP_K", "30"))
     with _LOCK:
         collection = _get_collection()
         _sync_catalog(collection, products)
-        if collection.count() == 0:
+        count = collection.count()
+        if count == 0:
             return []
         result = collection.query(
             query_texts=[clean_query],
-            n_results=min(max(1, int(top_k)), collection.count()),
-            include=["metadatas", "distances"],
+            n_results=min(max(1, configured_top_k), count),
+            include=["distances"],
         )
 
-    ranked = []
+    ranked_ids: List[int] = []
     for raw_id in (result.get("ids") or [[]])[0]:
         try:
-            ranked.append(int(raw_id))
+            ranked_ids.append(int(raw_id))
         except (TypeError, ValueError):
             logger.warning("Ignoring non-numeric Chroma product ID: %r", raw_id)
-    return ranked
+    return ranked_ids
