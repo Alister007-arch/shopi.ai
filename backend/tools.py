@@ -4,6 +4,8 @@ import sqlite3
 import re
 import uuid
 import sys
+import time
+import threading
 from typing import Optional, List, Dict, Any
 from langchain.tools import tool
 
@@ -27,6 +29,24 @@ except ImportError:
         mark_quote_as_used = None
 
 DB_PATH = os.environ.get("SHOPI_DB_PATH", os.path.join(os.path.dirname(__file__), "shopai.db"))
+
+_RAG_CATALOG_CACHE = None
+_RAG_CATALOG_CACHE_AT = 0.0
+_RAG_CATALOG_CACHE_LOCK = threading.Lock()
+
+
+def _get_rag_catalog_snapshot() -> List[Dict[str, Any]]:
+    """Reuse the semantic-index source snapshot between scheduled syncs."""
+    global _RAG_CATALOG_CACHE, _RAG_CATALOG_CACHE_AT
+    interval = max(0, int(os.getenv("CHROMA_SYNC_INTERVAL_SECONDS", "60")))
+    now = time.monotonic()
+    with _RAG_CATALOG_CACHE_LOCK:
+        if _RAG_CATALOG_CACHE is None or now - _RAG_CATALOG_CACHE_AT >= interval:
+            _RAG_CATALOG_CACHE = fetch_all_products()
+            _RAG_CATALOG_CACHE_AT = now
+        return _RAG_CATALOG_CACHE
+
+
 
 def get_db_connection() -> sqlite3.Connection:
     target_path = os.environ.get("SHOPI_DB_PATH", DB_PATH)
@@ -501,7 +521,7 @@ def search_products(
         try:
             from backend.app.rag.chroma_store import semantic_product_ids
 
-            catalog = fetch_all_products()
+            catalog = _get_rag_catalog_snapshot()
             ranked_ids = semantic_product_ids(clean_query, catalog)
             # Hybrid retrieval: semantic candidates are ranked first, then
             # exact/keyword SQL matches are appended so rare product names and
