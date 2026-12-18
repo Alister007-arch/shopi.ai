@@ -1131,7 +1131,9 @@ export default function AIChat({
                     <div>
                       <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Grand Total Payable:</span>
                       <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--mint-primary)' }}>
-                        ₹{getBundleTotalInr(msg.order_bundle).toLocaleString('en-IN')}
+                        {getBundleTotalInr(msg.order_bundle) > 0
+                          ? `₹${getBundleTotalInr(msg.order_bundle).toLocaleString('en-IN')}`
+                          : 'Price unavailable'}
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: 6 }}>
                           (${Number(msg.order_bundle.total_usd || 0).toFixed(2)})
                         </span>
@@ -1160,8 +1162,15 @@ export default function AIChat({
                       </button>
                       <button
                         onClick={() => handleConfirmBundle(msg.order_bundle)}
+                        disabled={getBundleTotalInr(msg.order_bundle) <= 0}
                         className="btn-primary"
-                        style={{ padding: '10px 18px', fontSize: '0.88rem' }}
+                        style={{
+                          padding: '10px 18px',
+                          fontSize: '0.88rem',
+                          opacity: getBundleTotalInr(msg.order_bundle) <= 0 ? 0.45 : 1,
+                          cursor: getBundleTotalInr(msg.order_bundle) <= 0 ? 'not-allowed' : 'pointer',
+                        }}
+                        title={getBundleTotalInr(msg.order_bundle) <= 0 ? 'A verified price is required before checkout.' : 'Confirm this order'}
                       >
                         <CheckCircle2 size={16} /> Confirm & Place Order
                       </button>
