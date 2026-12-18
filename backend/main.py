@@ -241,8 +241,12 @@ async def custom_global_exception_handler(request: Request, exc: Exception):
         headers={"X-Request-ID": req_id},
     )
 
-# Mount sample resources directory for serving images
-RESOURCES_DIR = os.path.join(os.path.dirname(__file__), "resources")
+# Mount sample resources directory for serving images (canonical source: frontend/public/resources)
+RESOURCES_DIR = os.path.join(os.path.dirname(__file__), "..", "frontend", "public", "resources")
+if not os.path.exists(RESOURCES_DIR):
+    RESOURCES_DIR = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist", "resources")
+if not os.path.exists(RESOURCES_DIR):
+    RESOURCES_DIR = os.path.join(os.path.dirname(__file__), "resources")
 if os.path.exists(RESOURCES_DIR):
     app.mount("/static/resources", StaticFiles(directory=RESOURCES_DIR), name="resources")
 

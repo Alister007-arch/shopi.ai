@@ -23,6 +23,7 @@ import unittest
 import json
 import os
 import sys
+import uuid
 import sqlite3
 
 # Ensure repo root and backend are on sys.path
@@ -83,7 +84,9 @@ class TestTroviV3AcceptanceSuite(unittest.TestCase):
     # 4. Honey and Oats sample integrity (Criteria 2, 3)
     def test_sample_image_recognition_integrity(self):
         """Verify honey.png and oats.png recognize accurately without label swaps."""
-        honey_path = os.path.join(os.path.dirname(__file__), "resources", "honey.png")
+        honey_path = os.path.join(os.path.dirname(__file__), "..", "frontend", "public", "resources", "honey.png")
+        if not os.path.exists(honey_path):
+            honey_path = os.path.join(os.path.dirname(__file__), "resources", "honey.png")
         if os.path.exists(honey_path):
             h_res = vision.analyze_product_image(image_path=honey_path)
             self.assertTrue(h_res["success"])
@@ -91,7 +94,9 @@ class TestTroviV3AcceptanceSuite(unittest.TestCase):
             self.assertGreaterEqual(h_res["total_matches"], 1)
             self.assertIn("honey", h_res["matched_products"][0]["name"].lower())
 
-        oats_path = os.path.join(os.path.dirname(__file__), "resources", "oats.png")
+        oats_path = os.path.join(os.path.dirname(__file__), "..", "frontend", "public", "resources", "oats.png")
+        if not os.path.exists(oats_path):
+            oats_path = os.path.join(os.path.dirname(__file__), "resources", "oats.png")
         if os.path.exists(oats_path):
             o_res = vision.analyze_product_image(image_path=oats_path)
             self.assertTrue(o_res["success"])
@@ -102,7 +107,9 @@ class TestTroviV3AcceptanceSuite(unittest.TestCase):
     # 5. Non-product / Animal rejection (Criterion 4)
     def test_animal_image_rejection_without_product_creation(self):
         """Verify elephant.png is recognized as non-product and rejected with zero catalog matches."""
-        elephant_path = os.path.join(os.path.dirname(__file__), "resources", "elephant.png")
+        elephant_path = os.path.join(os.path.dirname(__file__), "..", "frontend", "public", "resources", "elephant.png")
+        if not os.path.exists(elephant_path):
+            elephant_path = os.path.join(os.path.dirname(__file__), "resources", "elephant.png")
         if os.path.exists(elephant_path):
             e_res = vision.analyze_product_image(image_path=elephant_path)
             self.assertTrue(e_res["success"])

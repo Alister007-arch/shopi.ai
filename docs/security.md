@@ -64,7 +64,28 @@ To prevent test accounts from exposing production instances:
 
 > [!CAUTION]
 > **Compromised Git History Notice:**
-> The old demo passwords remain visible in git history and must be treated as compromised (change them everywhere they were used). Never reuse former default passwords (`Admin@123456`, `Shopper@123456`, `Admin@12345`, etc.) across any internal, staging, or production service. All former default credentials in git history are compromised and invalid.
+> Old demo credentials remain in git history and must be treated as compromised (change them everywhere they were used). Never reuse former default passwords (`Admin@12345`, `Admin@123456`, `Shopper@123456`, etc.) or accounts across any internal, staging, or production service. All former default credentials in git history are compromised and invalid.
+
+### Purging Old Default Admin & Shopper Accounts on Live Databases (`scripts/remove_demo_users.py`)
+
+If a live database contains legacy default admin (`admin@trovi.store`, `admin@moss.internal`) or shopper accounts (`shopper@moss.internal`, `shopper@trovi.internal`, `aditi@example.com`), purge them using the provided utility:
+
+```bash
+# Preview accounts that match without deleting
+python scripts/remove_demo_users.py --dry-run
+
+# Interactive deletion in development / staging (prompts for confirmation)
+python scripts/remove_demo_users.py
+
+# Live production deletion (strictly required: refuses without --yes)
+python scripts/remove_demo_users.py --yes
+```
+
+**Production Safeguards:**
+- **Refusal Without `--yes`**: If `APP_ENV=production` or `ENVIRONMENT=production`, the script strictly refuses execution and exits with an error unless the `--yes` / `-y` flag is passed.
+- **Interactive Prompt**: In non-production environments without `--yes`, the script displays the exact user IDs, emails, roles, and names, and prompts for explicit confirmation (`[y/N]`) before proceeding.
+- **Cascade Cleanup**: Deleting demo accounts cleanly cascades and removes orphaned demo orders, addresses, and cart items.
+- **Custom Targets**: You can pass additional specific emails to delete via `--extra-emails user1@example.com user2@example.com`.
 
 ---
 

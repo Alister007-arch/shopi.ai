@@ -48,9 +48,9 @@ The Trovi catalog features 136 tailored product images spanning 7 departments:
 
 | File | Location | Purpose | License |
 |---|---|---|---|
-| `elephant.png` | `backend/resources/`, `frontend/public/resources/` | Visual search rejection test (animal / non-catalog entity) | CC0 1.0 Universal Public Domain |
-| `honey.png` | `backend/resources/`, `frontend/public/resources/` | Multi-category visual search demo asset | Unsplash License / CC0 |
-| `oats.png` | `backend/resources/`, `frontend/public/resources/` | Multi-category visual search demo asset | Unsplash License / CC0 |
+| `elephant.png` | `frontend/public/resources/` | Visual search rejection test (animal / non-catalog entity) | CC0 1.0 Universal Public Domain |
+| `honey.png` | `frontend/public/resources/` | Multi-category visual search demo asset | Unsplash License / CC0 |
+| `oats.png` | `frontend/public/resources/` | Multi-category visual search demo asset | Unsplash License / CC0 |
 
 ---
 

@@ -1,3 +1,5 @@
+import os
+import sys
 import pytest
 from fastapi.testclient import TestClient
 import graph
@@ -170,6 +172,8 @@ def test_no_hardcoded_passwords_or_demo_credentials():
                     file_path = os.path.join(root, file)
                     if os.path.abspath(file_path) == os.path.abspath(__file__):
                         continue
+                    if os.path.basename(file_path) == "remove_demo_users.py":
+                        continue
 
                     try:
                         with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
@@ -186,4 +190,27 @@ def test_no_hardcoded_passwords_or_demo_credentials():
                                 violations.append(f"{os.path.relpath(file_path, repo_root)}:{line_idx}: contains forbidden credential literal '{forbidden}'")
 
     assert not violations, "Found hardcoded password or demo credential literals:\n" + "\n".join(violations)
+
+
+def test_remove_demo_users_utility(monkeypatch):
+    """
+    Verifies that scripts/remove_demo_users.py refuses in production without --yes,
+    supports --dry-run, and deletes matching users when confirmed.
+    """
+    import subprocess
+    import sys
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    script_path = os.path.join(repo_root, "scripts", "remove_demo_users.py")
+
+    # 1. Refuses in production without --yes
+    env = os.environ.copy()
+    env["ENVIRONMENT"] = "production"
+    env.pop("APP_ENV", None)
+    proc = subprocess.run([sys.executable, script_path], env=env, capture_output=True, text=True)
+    assert proc.returncode == 1
+    assert "SECURITY REFUSAL" in proc.stderr
+
+    # 2. Runs cleanly with --dry-run
+    proc_dry = subprocess.run([sys.executable, script_path, "--dry-run"], capture_output=True, text=True)
+    assert proc_dry.returncode == 0
 

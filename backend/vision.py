@@ -430,7 +430,9 @@ def analyze_product_image(
 if __name__ == "__main__":
     print("Testing upgraded multi-category vision pipeline...")
     for s in ["honey.png", "oats.png", "elephant.png"]:
-        p = os.path.join(os.path.dirname(__file__), "resources", s)
+        p = os.path.join(os.path.dirname(__file__), "..", "frontend", "public", "resources", s)
+        if not os.path.exists(p):
+            p = os.path.join(os.path.dirname(__file__), "resources", s)
         if os.path.exists(p):
             res = analyze_product_image(image_path=p)
             print(f"\n[{s}] Status:", res["status"])
