@@ -486,15 +486,55 @@ def search_products(
     category, maximum budget in INR (₹), minimum rating, or brand.
     Returns structured JSON list of verified products with specs, ratings, and real inventory prices.
     """
-    products = fetch_all_products(
-        category=category.strip() if category and category.strip() else None,
-        query=query.strip() if query and query.strip() else None,
-        max_price_inr=max_price_inr if max_price_inr > 0 else None,
-        min_rating=min_rating if min_rating > 0 else None,
-        is_organic=is_organic if is_organic else None,
-        sort_by=sort_by.strip() if sort_by and sort_by.strip() else None,
-        brand=brand.strip() if brand and brand.strip() else None,
-    )
+    category_filter = category.strip() if category and category.strip() else None
+    brand_filter = brand.strip() if brand and brand.strip() else None
+    price_filter = max_price_inr if max_price_inr > 0 else None
+    rating_filter = min_rating if min_rating > 0 else None
+    organic_filter = is_organic if is_organic else None
+    sort_filter = sort_by.strip() if sort_by and sort_by.strip() else None
+    clean_query = query.strip() if query and query.strip() else None
+
+    products = []
+    if clean_query:
+        # ChromaDB supplies semantic candidates; SQL remains authoritative for
+        # current price, inventory, ratings, category and other hard constraints.
+        try:
+            from backend.app.rag.chroma_store import semantic_product_ids
+
+            catalog = fetch_all_products()
+            ranked_ids = semantic_product_ids(clean_query, catalog)
+            if ranked_ids:
+                eligible = fetch_all_products(
+                    category=category_filter,
+                    max_price_inr=price_filter,
+                    min_rating=rating_filter,
+                    is_organic=organic_filter,
+                    sort_by=sort_filter,
+                    brand=brand_filter,
+                )
+                rank = {product_id: position for position, product_id in enumerate(ranked_ids)}
+                products = sorted(
+                    (product for product in eligible if product["id"] in rank),
+                    key=lambda product: rank[product["id"]],
+                )
+        except Exception as exc:
+            # Preserve the existing lexical search if ChromaDB or its embedding
+            # runtime is unavailable (e.g. first-run model download is offline).
+            import logging
+            logging.getLogger("trovi.rag").warning(
+                "Semantic retrieval unavailable; using SQL catalog search: %s", exc
+            )
+
+    if not products:
+        products = fetch_all_products(
+            category=category_filter,
+            query=clean_query,
+            max_price_inr=price_filter,
+            min_rating=rating_filter,
+            is_organic=organic_filter,
+            sort_by=sort_filter,
+            brand=brand_filter,
+        )
 
     if not products:
         return json.dumps({
