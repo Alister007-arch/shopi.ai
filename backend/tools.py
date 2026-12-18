@@ -503,20 +503,36 @@ def search_products(
 
             catalog = fetch_all_products()
             ranked_ids = semantic_product_ids(clean_query, catalog)
-            if ranked_ids:
-                eligible = fetch_all_products(
-                    category=category_filter,
-                    max_price_inr=price_filter,
-                    min_rating=rating_filter,
-                    is_organic=organic_filter,
-                    sort_by=sort_filter,
-                    brand=brand_filter,
-                )
-                rank = {product_id: position for position, product_id in enumerate(ranked_ids)}
-                products = sorted(
-                    (product for product in eligible if product["id"] in rank),
-                    key=lambda product: rank[product["id"]],
-                )
+            # Hybrid retrieval: semantic candidates are ranked first, then
+            # exact/keyword SQL matches are appended so rare product names and
+            # brand terms are not lost outside Chroma's top-k window.
+            eligible = fetch_all_products(
+                category=category_filter,
+                max_price_inr=price_filter,
+                min_rating=rating_filter,
+                is_organic=organic_filter,
+                sort_by=sort_filter,
+                brand=brand_filter,
+            )
+            eligible_by_id = {product["id"]: product for product in eligible}
+            rank = {product_id: position for position, product_id in enumerate(ranked_ids)}
+            semantic_matches = sorted(
+                (eligible_by_id[product_id] for product_id in ranked_ids if product_id in eligible_by_id),
+                key=lambda product: rank[product["id"]],
+            )
+            lexical_matches = fetch_all_products(
+                category=category_filter,
+                query=clean_query,
+                max_price_inr=price_filter,
+                min_rating=rating_filter,
+                is_organic=organic_filter,
+                sort_by=sort_filter,
+                brand=brand_filter,
+            )
+            seen_ids = {product["id"] for product in semantic_matches}
+            products = semantic_matches + [
+                product for product in lexical_matches if product["id"] not in seen_ids
+            ]
         except Exception as exc:
             # Preserve the existing lexical search if ChromaDB or its embedding
             # runtime is unavailable (e.g. first-run model download is offline).
