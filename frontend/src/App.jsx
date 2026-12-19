@@ -1022,6 +1022,7 @@ export default function App() {
       {/* Docked Floating Agent Window in Bottom-Right Corner */}
       {isAgentWidgetOpen && (
         <div
+          className="agent-widget-window"
           style={{
             position: 'fixed',
             bottom: isAgentMaximized ? 20 : 84,
