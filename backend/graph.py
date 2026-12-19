@@ -807,29 +807,43 @@ def run_offline_fallback(
             "thread_id": thread_id,
         }
 
-    # 3. Laptop Recommendations (e.g. "Find a laptop under ₹60,000 for programming")
+    # 3. Laptop recommendations with explicit INR budget extraction.
     if "laptop" in msg_lower or "computer" in msg_lower:
-        budget_match = re.search(r"(\d+[\d,]*)", msg_lower)
-        budget = 60000.0
+        budget = None
+        budget_match = re.search(
+            r"(?:under|below|less than|upto|up to|within|budget(?: of)?|₹|rs\\.?|inr)\\s*"
+            r"(?:₹|rs\\.?|inr)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|thousand|lakh|lac)?",
+            msg_lower,
+            flags=re.IGNORECASE,
+        )
         if budget_match:
-            try:
-                budget = float(budget_match.group(1).replace(",", ""))
-            except ValueError:
-                budget = 60000.0
+            amount = float(budget_match.group(1).replace(",", ""))
+            unit = (budget_match.group(2) or "").lower()
+            if unit == "k" or unit == "thousand":
+                amount *= 1000
+            elif unit in ("lakh", "lac"):
+                amount *= 100000
+            budget = amount
 
-        matches = tools.fetch_all_products(category="laptops", max_price_inr=budget, sort_by="cheapest")
+        # If no explicit budget was given, show the laptop catalogue without
+        # silently inventing a ₹60,000 limit.
+        matches = tools.fetch_all_products(
+            category="laptops",
+            max_price_inr=budget,
+            sort_by="cheapest",
+        )
         if matches:
             best_laptop = matches[0]
             specs = best_laptop.get("attributes", {})
+            budget_label = f"Under ₹{int(budget):,}" if budget is not None else "Available in our laptop catalogue"
             reply = (
-                f"### 💻 Recommended Laptop Under ₹{int(budget):,}\n\n"
-                f"I recommend the **{best_laptop['name']}** (₹{best_laptop['price_inr']:,} / ${best_laptop['price']:.2f}):\n\n"
-                f"- **Processor:** {specs.get('processor', 'Fast Multi-Core CPU')}\n"
-                f"- **Memory (RAM):** {specs.get('ram', '16GB LPDDR5')}\n"
-                f"- **Storage:** {specs.get('storage', '512GB NVMe SSD')}\n"
-                f"- **Display:** {specs.get('display', '14-inch IPS 100% sRGB')}\n"
-                f"- **Battery Life:** {specs.get('battery', '12 Hours')}\n"
-                f"- **Why it fits programming:** Perfect balance of high single/multi-thread performance for compilation, ample RAM for Docker/browsers, and lightweight chassis for portability."
+                f"### 💻 {budget_label} — {len(matches)} matching laptop(s)\n\n"
+                f"Best price match: **{best_laptop['name']}** (₹{best_laptop['price_inr']:,}).\n\n"
+                f"Showing all {len(matches)} matching laptops, sorted from lowest to highest price. You can compare the product cards below.\n\n"
+                f"- **Processor:** {specs.get('processor', 'See product details')}\n"
+                f"- **Memory (RAM):** {specs.get('ram', 'See product details')}\n"
+                f"- **Storage:** {specs.get('storage', 'See product details')}\n"
+                f"- **Display:** {specs.get('display', 'See product details')}\n"
             )
             return {
                 "reply": reply,
