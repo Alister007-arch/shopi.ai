@@ -568,19 +568,19 @@ def search_products(
         # Retry with a compact query, then merge token-level SQL matches.
         fallback_query = clean_query or ""
         fallback_query = re.sub(
-            r"(?:under|below|within|upto|up to|less than|budget|price|cost)\\s*(?:₹|rs\\.?\\s*)?\\d[\\d,]*(?:\\s*k)?",
+            r"(?:under|below|within|upto|up to|less than|budget|price|cost)\s*(?:₹|rs\\.?\s*)?\\d[\\d,]*(?:\s*k)?",
             " ",
             fallback_query,
             flags=re.IGNORECASE,
         )
         fallback_query = re.sub(
-            r"\\b(show|find|search|recommend|suggest|give|want|need|looking|for|me|the|a|an|some|best|good|cheap|cheapest|buy|purchase|please|product|products|item|items|under|below|within|upto|up|to|rs|inr|rupees|rupee|chahiye|dikhao|batao|karo|kar|do|mujhe|ek|acha|accha|sasta|sasti)\\b",
+            r"\b(show|find|search|recommend|suggest|give|want|need|looking|for|me|the|a|an|some|best|good|cheap|cheapest|buy|purchase|please|product|products|item|items|under|below|within|upto|up|to|rs|inr|rupees|rupee|chahiye|dikhao|batao|karo|kar|do|mujhe|ek|acha|accha|sasta|sasti)\b",
             " ",
             fallback_query,
             flags=re.IGNORECASE,
         )
-        fallback_query = re.sub(r"[^a-zA-Z0-9\\s-]", " ", fallback_query)
-        fallback_query = re.sub(r"\\s+", " ", fallback_query).strip()
+        fallback_query = re.sub(r"[^a-zA-Z0-9\s-]", " ", fallback_query)
+        fallback_query = re.sub(r"\s+", " ", fallback_query).strip()
 
         if fallback_query:
             products = fetch_all_products(
