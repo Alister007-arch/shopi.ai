@@ -562,15 +562,66 @@ def search_products(
             )
 
     if not products:
-        products = fetch_all_products(
-            category=category_filter,
-            query=clean_query,
-            max_price_inr=price_filter,
-            min_rating=rating_filter,
-            is_organic=organic_filter,
-            sort_by=sort_filter,
-            brand=brand_filter,
+        # Natural-language prompts often contain intent words and budget phrases
+        # ("show me a good laptop under 60k for coding"). A strict AND search
+        # over the complete sentence can incorrectly return zero products.
+        # Retry with a compact query, then merge token-level SQL matches.
+        fallback_query = clean_query or ""
+        fallback_query = re.sub(
+            r"(?:under|below|within|upto|up to|less than|budget|price|cost)\\s*(?:₹|rs\\.?\\s*)?\\d[\\d,]*(?:\\s*k)?",
+            " ",
+            fallback_query,
+            flags=re.IGNORECASE,
         )
+        fallback_query = re.sub(
+            r"\\b(show|find|search|recommend|suggest|give|want|need|looking|for|me|the|a|an|some|best|good|cheap|cheapest|buy|purchase|please|product|products|item|items|under|below|within|upto|up|to|rs|inr|rupees|rupee|chahiye|dikhao|batao|karo|kar|do|mujhe|ek|acha|accha|sasta|sasti)\\b",
+            " ",
+            fallback_query,
+            flags=re.IGNORECASE,
+        )
+        fallback_query = re.sub(r"[^a-zA-Z0-9\\s-]", " ", fallback_query)
+        fallback_query = re.sub(r"\\s+", " ", fallback_query).strip()
+
+        if fallback_query:
+            products = fetch_all_products(
+                category=category_filter,
+                query=fallback_query,
+                max_price_inr=price_filter,
+                min_rating=rating_filter,
+                is_organic=organic_filter,
+                sort_by=sort_filter,
+                brand=brand_filter,
+            )
+
+        if not products:
+            tokens = [
+                token for token in fallback_query.lower().split()
+                if len(token) >= 3 and token not in {"and", "with", "from", "that", "this"}
+            ]
+            candidate_map = {}
+            for token in tokens[:6]:
+                for product in fetch_all_products(
+                    category=category_filter,
+                    query=token,
+                    max_price_inr=price_filter,
+                    min_rating=rating_filter,
+                    is_organic=organic_filter,
+                    sort_by=sort_filter,
+                    brand=brand_filter,
+                ):
+                    candidate_map[product["id"]] = product
+            if candidate_map:
+                products = sorted(
+                    candidate_map.values(),
+                    key=lambda product: sum(
+                        token in " ".join(str(product.get(field) or "") for field in (
+                            "name", "brand", "category", "subcategory",
+                            "description", "specifications", "attributes"
+                        )).lower()
+                        for token in tokens
+                    ),
+                    reverse=True,
+                )
 
     if not products:
         return json.dumps({
