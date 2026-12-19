@@ -413,15 +413,33 @@ def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
             f"— {BRAND.name} Security Team"
         )
         try:
-            dispatch_notification(
+            delivery = dispatch_notification(
                 channel=channel,
                 recipient=recipient,
                 event_type="password_reset",
                 subject=f"{BRAND.name} Verification Code",
                 content=content,
             )
+            delivery_status = delivery.get("status", "unknown")
+            # Never log the OTP, email address, or message body.
+            if delivery_status == "delivered":
+                logger.warning("[Password Reset] Email provider accepted the OTP message.")
+            else:
+                logger.warning(
+                    "[Password Reset] OTP notification was not delivered. "
+                    "channel=%s status=%s provider=%s",
+                    channel,
+                    delivery_status,
+                    delivery.get("provider", "unknown"),
+                )
         except Exception as e:
-            logger.warning(f"Notification dispatch failed: {e}")
+            logger.exception("[Password Reset] Notification dispatch raised an exception.")
+
+    else:
+        # The public response remains generic to avoid account enumeration.
+        logger.warning(
+            "[Password Reset] No active account matched the requested recovery channel."
+        )
 
     masked_target = mask_identifier(recipient or identifier, channel)
     channel_display = "email address" if channel == "email" else ("WhatsApp" if channel == "whatsapp" else "mobile number")
