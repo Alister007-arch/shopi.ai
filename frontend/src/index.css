@@ -469,3 +469,129 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 
 
+
+
+/* ==========================================================================
+   Mobile-first responsive refinements (Android / small-screen browsers)
+   ========================================================================== */
+html {
+  width: 100%;
+  min-width: 320px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+body, #root {
+  width: 100%;
+  min-width: 320px;
+  max-width: 100%;
+}
+img, video, canvas, svg {
+  max-width: 100%;
+}
+input, select, textarea, button {
+  font: inherit;
+}
+button, a, input, select, textarea {
+  touch-action: manipulation;
+}
+@media (max-width: 768px) {
+  body { font-size: 14px; background-attachment: scroll; }
+  header { position: sticky; top: 0; }
+  header > div:first-child {
+    gap: 5px !important;
+    padding: 6px 9px !important;
+    font-size: .68rem !important;
+    line-height: 1.35;
+  }
+  header > div:nth-child(2) {
+    padding: 9px 10px !important;
+    gap: 9px !important;
+    align-items: stretch !important;
+  }
+  header > div:nth-child(2) > div:first-child {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px !important;
+  }
+  header > div:nth-child(2) > div:first-child > div:first-child span {
+    font-size: 1.25rem !important;
+  }
+  header > div:nth-child(2) > div:nth-child(2) {
+    flex: 1 1 100% !important;
+    width: 100%;
+    max-width: none !important;
+    order: 3;
+  }
+  header > div:nth-child(2) > div:nth-child(3) {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px !important;
+    flex-wrap: wrap;
+  }
+  header nav {
+    display: flex !important;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto !important;
+    overflow-y: hidden;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 7px 10px !important;
+    gap: 13px !important;
+  }
+  header nav::-webkit-scrollbar { display: none; }
+  header nav > button { flex: 0 0 auto; min-height: 40px; }
+  main, section, footer {
+    max-width: 100%;
+  }
+  .results-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    min-height: 0;
+  }
+  .product-card { min-width: 0; }
+  .product-card img { max-width: 100%; object-fit: contain; }
+  [style*="grid-template-columns"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .agent-floating-tab {
+    right: 12px !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    padding: 9px 13px !important;
+    gap: 7px !important;
+    font-size: .78rem !important;
+  }
+  .agent-widget-window {
+    left: 8px !important;
+    right: 8px !important;
+    bottom: calc(64px + env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    max-width: none !important;
+    height: min(72dvh, 620px) !important;
+    max-height: calc(100dvh - 90px - env(safe-area-inset-bottom)) !important;
+    border-radius: 16px !important;
+  }
+  .glass-panel { border-radius: 16px; }
+  .btn-primary, .btn-secondary, .btn-ghost, .tab-btn {
+    min-height: 42px;
+  }
+}
+@media (max-width: 420px) {
+  .results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+  header > div:nth-child(2) > div:first-child { flex-wrap: wrap; }
+  header > div:nth-child(2) > div:first-child > button { max-width: 62%; }
+  header > div:nth-child(2) > div:nth-child(3) { justify-content: flex-start; }
+  .agent-widget-window { height: min(76dvh, 600px) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
