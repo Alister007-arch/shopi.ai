@@ -41,6 +41,9 @@ class Settings:
         return f"sqlite:///{os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'shopai.db'))}"
 
     # Notifications & OTP Providers (SMTP, Twilio SMS & WhatsApp)
+    RESEND_API_KEY: Optional[str] = os.getenv("RESEND_API_KEY")
+    RESEND_FROM: str = os.getenv("RESEND_FROM", "Trovi <onboarding@resend.dev>")
+
     SMTP_HOST: Optional[str] = os.getenv("SMTP_HOST")
     SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
     SMTP_USER: Optional[str] = os.getenv("SMTP_USER")
