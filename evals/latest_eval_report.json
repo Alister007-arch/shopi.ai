@@ -3,10 +3,10 @@
   "passed_count": 60,
   "total_count": 60,
   "pass_pct": 100.0,
-  "duration_seconds": 1.63,
+  "duration_seconds": 0.4,
   "is_mock_llm": true,
   "llm_mode": "Deterministic tool and safety suite",
-  "timestamp": "2026-10-26T19:04:45Z",
+  "timestamp": "2026-12-19T14:04:07Z",
   "domain_scores": {
     "search_discovery": {
       "passed": 10,

@@ -19,6 +19,16 @@ services:
         value: 8000
       - key: SHOPI_DB_PATH
         value: /data/shopai.db
+      - key: CHROMA_PERSIST_DIRECTORY
+        value: /data/chroma
+      - key: CHROMA_COLLECTION_NAME
+        value: trovi_products
+      - key: CHROMA_TOP_K
+        value: 30
+      - key: CHROMA_MAX_DISTANCE
+        value: 0.75
+      - key: CHROMA_SYNC_INTERVAL_SECONDS
+        value: 60
       - key: POLICY_PATH
         value: /app/config/policies.yaml
       - key: AGENT_PROMPT_PATH

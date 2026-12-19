@@ -45,9 +45,10 @@ You must configure persistent storage using either **Option A** (Render Disk + S
    - **Name**: `trovi-data`
    - **Mount Path**: `/data`
    - **Size**: `1 GB` (or larger if storing product image uploads)
-4. Add the following environment variable in the **Environment** tab:
+4. Add the following environment variables in the **Environment** tab:
    ```env
    SHOPI_DB_PATH=/data/shopai.db
+   CHROMA_PERSIST_DIRECTORY=/data/chroma
    ```
 5. When Trovi boots, it detects `/data/shopai.db`. If the database does not yet exist on the persistent disk, the auto-seeder initializes it with the complete verified product catalog and default users automatically. All orders, addresses, and user accounts will persist across deploys.
 
@@ -91,6 +92,11 @@ You must configure persistent storage using either **Option A** (Render Disk + S
 | `POLICY_PATH` | `/app/config/policies.yaml` | Custom path to store policies YAML. Defaults to `/app/config/policies.yaml`. |
 | `AGENT_PROMPT_PATH` | `/app/prompts/agent_system.md` | Custom path to agent prompt markdown. Defaults to `/app/prompts/agent_system.md`. |
 | `ALEMBIC_CONFIG_PATH` | `/app/alembic.ini` | Custom path to Alembic configuration file. |
+| `CHROMA_PERSIST_DIRECTORY` | `/data/chroma` | Persistent directory on Render Disk for ChromaDB semantic search index. |
+| `CHROMA_COLLECTION_NAME` | `trovi_products` | ChromaDB collection name. |
+| `CHROMA_TOP_K` | `30` | Maximum semantic candidates before SQL filtering. |
+| `CHROMA_MAX_DISTANCE` | `0.75` | Maximum cosine distance accepted from ChromaDB (lower is stricter). |
+| `CHROMA_SYNC_INTERVAL_SECONDS` | `60` | Minimum interval between full catalog/index reconciliation. |
 | `GEMINI_API_KEY` | *(None)* | Google Gemini API key used as fallback LLM if Groq rate limit is reached. |
 | `CORS_ORIGINS` | `https://your-service.onrender.com` | Comma-separated list of allowed CORS origins. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | Auth access token lifetime in minutes. |

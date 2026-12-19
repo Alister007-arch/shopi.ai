@@ -68,7 +68,7 @@ To prevent test accounts from exposing production instances:
 
 ### Purging Old Default Admin & Shopper Accounts on Live Databases (`scripts/remove_demo_users.py`)
 
-If a live database contains legacy default admin (`admin@trovi.store`, `admin@moss.internal`) or shopper accounts (`shopper@moss.internal`, `shopper@trovi.internal`, `aditi@example.com`), purge them using the provided utility:
+If a live database contains compromised legacy default admin (`admin@trovi.store`, `admin@moss.internal`) or shopper accounts (`shopper@moss.internal`, `shopper@trovi.internal`, `aditi@example.com`), purge them using the provided utility:
 
 ```bash
 # Preview accounts that match without deleting
