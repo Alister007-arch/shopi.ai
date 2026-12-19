@@ -691,7 +691,7 @@ export default function AIChat({
                 overflow: 'hidden',
               }}>
                 <thead>
-                  <tr style={{ background: 'rgba(0, 242, 254, 0.1)', color: 'var(--mint-light)' }}>
+                  <tr style={{ background: 'rgba(0, 242, 254, 0.1)', color: 'var(--text-primary)' }}>
                     {headerCells.map((h, i) => (
                       <th key={i} style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '1px solid var(--border-mint)' }}>
                         {renderInline(h)}
@@ -701,9 +701,9 @@ export default function AIChat({
                 </thead>
                 <tbody>
                   {bodyRows.map((r, ri) => (
-                    <tr key={ri} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                    <tr key={ri} style={{ borderBottom: '1px solid var(--moss-border)' }}>
                       {r.map((c, ci) => (
-                        <td key={ci} style={{ padding: '8px 12px', color: '#e2e8f0' }}>
+                        <td key={ci} style={{ padding: '8px 12px', color: 'var(--text-primary)' }}>
                           {renderInline(c)}
                         </td>
                       ))}
