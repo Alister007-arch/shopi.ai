@@ -113,16 +113,35 @@ export default function AIChat({
   const [lastFailedQuery, setLastFailedQuery] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const messagesEndRef = useRef(null);
+  // Track the account associated with the currently displayed chat. On logout, do not
+  // persist the previous account's messages under the guest storage key.
+  const previousUserIdRef = useRef(currentUser?.id || null);
 
   // Automatically persist messages to localStorage whenever messages array changes
   useEffect(() => {
     if (!messages || messages.length === 0) return;
+    const activeUserId = currentUser?.id || null;
+    if (previousUserIdRef.current !== activeUserId) {
+      previousUserIdRef.current = activeUserId;
+      return;
+    }
     try {
       localStorage.setItem(storageKey, JSON.stringify(messages));
     } catch (e) {
       console.warn('Failed to save chat history to localStorage:', e);
     }
-  }, [messages, storageKey]);
+  }, [messages, storageKey, currentUser?.id]);
+
+  // Never leave an authenticated user's conversation visible after logout.
+  // Keep that user's saved history for their next login, but show a clean guest chat.
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setMessages([defaultWelcomeMessage]);
+      setInput('');
+      setSelectedProduct(null);
+      setLastFailedQuery(null);
+    }
+  }, [currentUser?.id]);
 
   // If user logs in, carry over guest conversation history so work is not lost
   useEffect(() => {
