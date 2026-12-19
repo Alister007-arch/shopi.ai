@@ -129,7 +129,9 @@ Ask Trovi uses a persistent **ChromaDB** vector collection to retrieve catalog p
 
 - Product documents are built from the verified catalog name, brand, category, description, specifications, attributes, badge, and organic status.
 - The collection is synchronized incrementally: changed products are re-embedded and deleted products are removed.
-- ChromaDB returns ranked product IDs only. Trovi reloads the matching records from SQLite, where category, brand, price, rating, and organic filters remain authoritative.
+- ChromaDB returns ranked product IDs only and applies a configurable cosine-distance cutoff (`CHROMA_MAX_DISTANCE`). Trovi reloads matching records from SQLite, where category, brand, price, rating, stock, and organic filters remain authoritative.
+- Retrieval is hybrid: semantic results are ranked first, then SQL keyword matches are appended without duplicates, preserving exact product-name and brand matches.
+- Catalog-to-vector synchronization is cached per process (`CHROMA_SYNC_INTERVAL_SECONDS`, default 60 seconds) to avoid scanning/upserting the complete index on every chat query. Changed and deleted products are reconciled on the next sync.
 - If the vector store or its embedding runtime is unavailable, product search falls back to the existing SQL keyword search.
 - The local ChromaDB index is generated data and must not be committed.
 
@@ -141,7 +143,7 @@ Configuration (optional; defaults shown in `.env.example`):
 |---|---|
 | `CHROMA_PERSIST_DIRECTORY` | Persistent vector-store directory |
 | `CHROMA_COLLECTION_NAME` | ChromaDB collection name |
-| `CHROMA_TOP_K` | Maximum semantic candidates before SQL filtering |
+| `CHROMA_TOP_K` | Maximum semantic candidates before SQL filtering |\n| `CHROMA_MAX_DISTANCE` | Maximum accepted cosine distance; lower is stricter |\n| `CHROMA_SYNC_INTERVAL_SECONDS` | Minimum interval between full catalog/index reconciliation |
 
 Install dependencies with `pip install -r backend/requirements.txt`. Existing SQLite catalog data remains the source of truth; no database migration is required.
 

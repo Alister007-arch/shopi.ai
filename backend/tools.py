@@ -4,6 +4,8 @@ import sqlite3
 import re
 import uuid
 import sys
+import time
+import threading
 from typing import Optional, List, Dict, Any
 from langchain.tools import tool
 
@@ -27,6 +29,24 @@ except ImportError:
         mark_quote_as_used = None
 
 DB_PATH = os.environ.get("SHOPI_DB_PATH", os.path.join(os.path.dirname(__file__), "shopai.db"))
+
+_RAG_CATALOG_CACHE = None
+_RAG_CATALOG_CACHE_AT = 0.0
+_RAG_CATALOG_CACHE_LOCK = threading.Lock()
+
+
+def _get_rag_catalog_snapshot() -> List[Dict[str, Any]]:
+    """Reuse the semantic-index source snapshot between scheduled syncs."""
+    global _RAG_CATALOG_CACHE, _RAG_CATALOG_CACHE_AT
+    interval = max(0, int(os.getenv("CHROMA_SYNC_INTERVAL_SECONDS", "60")))
+    now = time.monotonic()
+    with _RAG_CATALOG_CACHE_LOCK:
+        if _RAG_CATALOG_CACHE is None or now - _RAG_CATALOG_CACHE_AT >= interval:
+            _RAG_CATALOG_CACHE = fetch_all_products()
+            _RAG_CATALOG_CACHE_AT = now
+        return _RAG_CATALOG_CACHE
+
+
 
 def get_db_connection() -> sqlite3.Connection:
     target_path = os.environ.get("SHOPI_DB_PATH", DB_PATH)
@@ -501,22 +521,38 @@ def search_products(
         try:
             from backend.app.rag.chroma_store import semantic_product_ids
 
-            catalog = fetch_all_products()
+            catalog = _get_rag_catalog_snapshot()
             ranked_ids = semantic_product_ids(clean_query, catalog)
-            if ranked_ids:
-                eligible = fetch_all_products(
-                    category=category_filter,
-                    max_price_inr=price_filter,
-                    min_rating=rating_filter,
-                    is_organic=organic_filter,
-                    sort_by=sort_filter,
-                    brand=brand_filter,
-                )
-                rank = {product_id: position for position, product_id in enumerate(ranked_ids)}
-                products = sorted(
-                    (product for product in eligible if product["id"] in rank),
-                    key=lambda product: rank[product["id"]],
-                )
+            # Hybrid retrieval: semantic candidates are ranked first, then
+            # exact/keyword SQL matches are appended so rare product names and
+            # brand terms are not lost outside Chroma's top-k window.
+            eligible = fetch_all_products(
+                category=category_filter,
+                max_price_inr=price_filter,
+                min_rating=rating_filter,
+                is_organic=organic_filter,
+                sort_by=sort_filter,
+                brand=brand_filter,
+            )
+            eligible_by_id = {product["id"]: product for product in eligible}
+            rank = {product_id: position for position, product_id in enumerate(ranked_ids)}
+            semantic_matches = sorted(
+                (eligible_by_id[product_id] for product_id in ranked_ids if product_id in eligible_by_id),
+                key=lambda product: rank[product["id"]],
+            )
+            lexical_matches = fetch_all_products(
+                category=category_filter,
+                query=clean_query,
+                max_price_inr=price_filter,
+                min_rating=rating_filter,
+                is_organic=organic_filter,
+                sort_by=sort_filter,
+                brand=brand_filter,
+            )
+            seen_ids = {product["id"] for product in semantic_matches}
+            products = semantic_matches + [
+                product for product in lexical_matches if product["id"] not in seen_ids
+            ]
         except Exception as exc:
             # Preserve the existing lexical search if ChromaDB or its embedding
             # runtime is unavailable (e.g. first-run model download is offline).
