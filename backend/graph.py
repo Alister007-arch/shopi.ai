@@ -807,77 +807,128 @@ def run_offline_fallback(
             "thread_id": thread_id,
         }
 
-    # 3. Laptop recommendations with explicit INR budget extraction.
-    if "laptop" in msg_lower or "computer" in msg_lower:
-        budget = None
-        budget_match = re.search(
-            r"(?:under|below|less than|upto|up to|within|budget(?: of)?|₹|rs\\.?|inr)\\s*"
-            r"(?:₹|rs\\.?|inr)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|thousand|lakh|lac)?",
-            msg_lower,
-            flags=re.IGNORECASE,
-        )
-        if budget_match:
-            amount = float(budget_match.group(1).replace(",", ""))
-            unit = (budget_match.group(2) or "").lower()
-            if unit == "k" or unit == "thousand":
-                amount *= 1000
-            elif unit in ("lakh", "lac"):
-                amount *= 100000
-            budget = amount
+    # 3. Shared INR budget parsing for every product category.
+    budget_match = re.search(
+        r"(?:under|below|less than|upto|up to|within|budget(?: of)?|₹|rs\\.?|inr)\\s*"
+        r"(?:₹|rs\\.?|inr)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|thousand|lakh|lac)?",
+        msg_lower,
+        flags=re.IGNORECASE,
+    )
+    budget_inr = None
+    if budget_match:
+        amount = float(budget_match.group(1).replace(",", ""))
+        unit = (budget_match.group(2) or "").lower()
+        if unit in ("k", "thousand"):
+            amount *= 1000
+        elif unit in ("lakh", "lac"):
+            amount *= 100000
+        budget_inr = amount
 
-        # If no explicit budget was given, show the laptop catalogue without
-        # silently inventing a ₹60,000 limit.
+    budget_label = f"under ₹{int(budget_inr):,}" if budget_inr is not None else "with no price limit"
+
+    # 3a. Laptops
+    if "laptop" in msg_lower or "computer" in msg_lower:
         matches = tools.fetch_all_products(
             category="laptops",
-            max_price_inr=budget,
+            max_price_inr=budget_inr,
             sort_by="cheapest",
         )
         if matches:
             best_laptop = matches[0]
             specs = best_laptop.get("attributes", {})
-            budget_label = f"Under ₹{int(budget):,}" if budget is not None else "Available in our laptop catalogue"
             reply = (
-                f"### 💻 {budget_label} — {len(matches)} matching laptop(s)\n\n"
-                f"Best price match: **{best_laptop['name']}** (₹{best_laptop['price_inr']:,}).\n\n"
-                f"Showing all {len(matches)} matching laptops, sorted from lowest to highest price. You can compare the product cards below.\n\n"
-                f"- **Processor:** {specs.get('processor', 'See product details')}\n"
-                f"- **Memory (RAM):** {specs.get('ram', 'See product details')}\n"
-                f"- **Storage:** {specs.get('storage', 'See product details')}\n"
-                f"- **Display:** {specs.get('display', 'See product details')}\n"
+                f"### 💻 {len(matches)} laptop(s) {budget_label}\\n\\n"
+                f"Lowest-priced match: **{best_laptop['name']}** (₹{best_laptop['price_inr']:,}).\\n\\n"
+                f"All matching laptops are shown below, sorted from lowest to highest price.\\n\\n"
+                f"- **Processor:** {specs.get('processor', 'See product details')}\\n"
+                f"- **Memory (RAM):** {specs.get('ram', 'See product details')}\\n"
+                f"- **Storage:** {specs.get('storage', 'See product details')}\\n"
+                f"- **Display:** {specs.get('display', 'See product details')}"
             )
             return {
-                "reply": reply,
-                "product_cards": matches,
-                "cart_action": None,
-                "placed_order": None,
-                "order_bundle": None,
-                "thread_id": "offline-session",
+                "reply": reply, "product_cards": matches,
+                "cart_action": None, "placed_order": None,
+                "order_bundle": None, "thread_id": "offline-session",
             }
+        return {
+            "reply": f"No laptops were found {budget_label}. Try increasing your budget.",
+            "product_cards": [], "cart_action": None, "placed_order": None,
+            "order_bundle": None, "thread_id": "offline-session",
+        }
 
-    # 4. Headphones & Audio (e.g. "Find the cheapest suitable wireless headphones")
+    # 4. Headphones & Audio
     if "headphone" in msg_lower or "earbuds" in msg_lower or "audio" in msg_lower:
-        matches = tools.fetch_all_products(category="electronics", query="headphones", sort_by="cheapest")
+        matches = tools.fetch_all_products(
+            category="electronics", query="headphones",
+            max_price_inr=budget_inr, sort_by="cheapest",
+        )
         if matches:
             best_hp = matches[0]
             attrs = best_hp.get("attributes", {})
             reply = (
-                f"### 🎧 Top Wireless Headphones Pick\n\n"
-                f"The best value option in our catalog is the **{best_hp['name']}** (₹{best_hp['price_inr']:,} / ${best_hp['price']:.2f}):\n\n"
-                f"- **Noise Cancellation:** {attrs.get('anc', 'Hybrid ANC')}\n"
-                f"- **Battery Life:** {attrs.get('battery_life', '40 Hours')}\n"
-                f"- **Rating:** {best_hp['rating']}★ ({best_hp['review_count']} reviews)\n"
-                f"- **Highlights:** Hi-Res certified sound, foldable design with plush memory foam cushions."
+                f"### 🎧 {len(matches)} audio product(s) {budget_label}\\n\\n"
+                f"Lowest-priced match: **{best_hp['name']}** (₹{best_hp['price_inr']:,}).\\n\\n"
+                f"All matching products are shown below, sorted from lowest to highest price.\\n"
+                f"- **Noise Cancellation:** {attrs.get('anc', 'See product details')}\\n"
+                f"- **Battery Life:** {attrs.get('battery_life', 'See product details')}"
             )
             return {
-                "reply": reply,
-                "product_cards": matches,
-                "cart_action": None,
-                "placed_order": None,
-                "order_bundle": None,
-                "thread_id": "offline-session",
+                "reply": reply, "product_cards": matches,
+                "cart_action": None, "placed_order": None,
+                "order_bundle": None, "thread_id": "offline-session",
             }
 
-    # 5. Product Comparison (e.g. "Compare #38 and #39" or "Compare tearoa honey and nature's hive honey")
+    # 7. Fresh produce
+    if any(w in msg_lower for w in ["vegetable", "fruit", "produce", "organic produce"]):
+        produce = tools.fetch_all_products(
+            category="fruits-vegetables", max_price_inr=budget_inr,
+            sort_by="cheapest",
+        )
+        reply = f"Found {len(produce)} produce item(s) {budget_label}.\\n"
+        for p in produce[:6]:
+            reply += f"- **{p['name']}**: ₹{p['price_inr']:,} ({p['rating']}★)\\n"
+        return {
+            "reply": reply, "product_cards": produce,
+            "cart_action": None, "placed_order": None,
+            "order_bundle": None, "thread_id": "offline-session",
+        }
+
+    # 8. General keyword / budget search (all categories supported)
+    clean_query = re.sub(
+        r"(find|show|me|all|products?|items?|under|below|less than|upto|up to|within|budget|of|inr|rs\\.?|₹|\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|lakh|lac)?|order|buy|please)",
+        " ", msg_lower, flags=re.IGNORECASE,
+    )
+    clean_query = re.sub(r"\\s+", " ", clean_query).strip()
+    if len(clean_query) >= 3:
+        results = tools.fetch_all_products(
+            query=clean_query, max_price_inr=budget_inr, sort_by="cheapest",
+        )
+        if results:
+            reply = f"Found **{len(results)} product(s)** matching '{clean_query}' {budget_label}:\\n\\n"
+            for p in results[:6]:
+                reply += f"- **{p['name']} (ID: #{p['id']})**: ₹{p['price_inr']:,} | {p['rating']}★\\n"
+            return {
+                "reply": reply, "product_cards": results,
+                "cart_action": None, "placed_order": None,
+                "order_bundle": None, "thread_id": "offline-session",
+            }
+        return {
+            "reply": f"No catalog products matched '{clean_query}' {budget_label}. Try another product name or increase the budget.",
+            "product_cards": [], "cart_action": None, "placed_order": None,
+            "order_bundle": None, "thread_id": "offline-session",
+        }
+
+    # Budget-only request: return products across all categories.
+    if budget_inr is not None:
+        results = tools.fetch_all_products(max_price_inr=budget_inr, sort_by="cheapest")
+        return {
+            "reply": f"Found **{len(results)} product(s)** under ₹{int(budget_inr):,}, across all categories. Results are sorted by price.",
+            "product_cards": results,
+            "cart_action": None, "placed_order": None,
+            "order_bundle": None, "thread_id": "offline-session",
+        }
+
+# 5. Product Comparison (e.g. "Compare #38 and #39" or "Compare tearoa honey and nature's hive honey")
     if "compare" in msg_lower or " vs " in msg_lower or "difference between" in msg_lower:
         ids = [int(x) for x in re.findall(r"#?(\d+)", msg_lower)]
         if len(ids) < 2:
