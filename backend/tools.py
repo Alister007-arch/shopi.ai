@@ -568,7 +568,7 @@ def search_products(
         # Retry with a compact query, then merge token-level SQL matches.
         fallback_query = clean_query or ""
         fallback_query = re.sub(
-            r"(?:under|below|within|upto|up to|less than|budget|price|cost)\s*(?:₹|rs\\.?\s*)?\\d[\\d,]*(?:\s*k)?",
+            r"(?:under|below|within|upto|up to|less than|budget|price|cost)\s*(?:₹|rs\.?\s*)?\d[\\d,]*(?:\s*k)?",
             " ",
             fallback_query,
             flags=re.IGNORECASE,
