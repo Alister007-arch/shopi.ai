@@ -1481,11 +1481,24 @@ export default function AIChat({
                     <div
                       key={product.id}
                       className="glass-panel"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`View details for ${product.name}`}
+                      onClick={() => setSelectedProduct(product)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setSelectedProduct(product);
+                        }
+                      }}
                       style={{
                         overflow: 'hidden',
                         display: 'flex',
                         flexDirection: 'column',
                         border: '1px solid var(--border-mint)',
+                        cursor: 'pointer',
+                        position: 'relative',
+                        zIndex: 0,
                       }}
                     >
                       <div
@@ -1534,7 +1547,7 @@ export default function AIChat({
                             <Eye size={12} /> Specs
                           </button>
                           <button
-                            onClick={() => onAddToCart(product, 1)}
+                            onClick={(event) => { event.stopPropagation(); onAddToCart(product, 1); }}
                             className="btn-primary"
                             style={{ flex: 1, padding: '5px 8px', fontSize: '0.72rem' }}
                           >
