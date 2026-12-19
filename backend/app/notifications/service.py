@@ -95,6 +95,8 @@ class EmailProvider(BaseNotificationProvider):
                     headers={
                         "Authorization": f"Bearer {settings.RESEND_API_KEY.strip()}",
                         "Content-Type": "application/json",
+                        "Accept": "application/json",
+                        "User-Agent": "Trovi-Backend/1.0",
                     },
                 )
                 with urllib.request.urlopen(req, timeout=15) as resp:
