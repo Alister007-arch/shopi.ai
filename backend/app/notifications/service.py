@@ -79,6 +79,37 @@ class EmailProvider(BaseNotificationProvider):
         smtp_host = settings.SMTP_HOST
         masked = mask_identifier(recipient, "email")
 
+        # Prefer Resend's HTTPS API in hosted environments; it avoids SMTP port restrictions.
+        if settings.RESEND_API_KEY and settings.RESEND_API_KEY.strip():
+            try:
+                payload = json.dumps({
+                    "from": settings.RESEND_FROM,
+                    "to": [recipient],
+                    "subject": subject,
+                    "text": content,
+                }).encode("utf-8")
+                req = urllib.request.Request(
+                    "https://api.resend.com/emails",
+                    data=payload,
+                    method="POST",
+                    headers={
+                        "Authorization": f"Bearer {settings.RESEND_API_KEY.strip()}",
+                        "Content-Type": "application/json",
+                    },
+                )
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    result = json.loads(resp.read().decode("utf-8"))
+                logger.info("[Email Dispatch: RESEND] Provider accepted message to %s", masked)
+                return {"status": "delivered", "provider": "resend", "message_id": result.get("id")}
+            except urllib.error.HTTPError as e:
+                # Do not log request headers, API key, or message body.
+                error_body = e.read().decode("utf-8", errors="replace")[:500]
+                logger.error("[Email Dispatch FAILED] Resend HTTP %s: %s", e.code, error_body)
+                return {"status": "failed", "error": f"Resend HTTP {e.code}", "provider": "resend"}
+            except Exception as e:
+                logger.error("[Email Dispatch FAILED] Resend request error: %s", type(e).__name__)
+                return {"status": "failed", "error": type(e).__name__, "provider": "resend"}
+
         # If SMTP is fully configured with credentials, attempt live delivery
         if smtp_host and smtp_host.strip() and settings.SMTP_USER and settings.SMTP_USER.strip() and settings.SMTP_PASSWORD and settings.SMTP_PASSWORD.strip():
             try:
