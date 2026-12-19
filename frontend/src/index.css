@@ -554,9 +554,6 @@ button, a, input, select, textarea {
   }
   .product-card { min-width: 0; }
   .product-card img { max-width: 100%; object-fit: contain; }
-  [style*="grid-template-columns"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
   .agent-floating-tab {
     right: 12px !important;
     bottom: max(12px, env(safe-area-inset-bottom)) !important;
@@ -581,7 +578,6 @@ button, a, input, select, textarea {
 }
 @media (max-width: 420px) {
   .results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
-  [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
   header > div:nth-child(2) > div:first-child { flex-wrap: wrap; }
   header > div:nth-child(2) > div:first-child > button { max-width: 62%; }
   header > div:nth-child(2) > div:nth-child(3) { justify-content: flex-start; }
@@ -594,4 +590,38 @@ button, a, input, select, textarea {
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
+}
+
+
+/* Cross-device layout tuning: Windows desktop, tablets and Android phones */
+@media (min-width: 769px) and (max-width: 1180px) {
+  header > div:nth-child(2) { gap: 12px !important; padding-left: 18px !important; padding-right: 18px !important; }
+  header > div:nth-child(2) > div:nth-child(2) { max-width: min(48vw, 560px) !important; }
+  header nav { overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
+  .agent-widget-window { max-width: calc(100vw - 40px) !important; }
+}
+@media (min-width: 1181px) {
+  body { overflow-x: hidden; }
+  #root { margin-inline: auto; }
+}
+@media (max-width: 768px) {
+  html, body, #root { overflow-x: clip; }
+  header { z-index: 1000; }
+  header > div:nth-child(2) { display: flex; flex-wrap: wrap; }
+  header > div:nth-child(2) > div:nth-child(3) { order: 2; }
+  .results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .product-card { width: 100%; }
+  .agent-widget-window {
+    top: auto !important;
+    right: 8px !important;
+    bottom: calc(72px + env(safe-area-inset-bottom)) !important;
+    width: calc(100vw - 16px) !important;
+    height: min(70dvh, 620px) !important;
+    max-height: calc(100dvh - 100px - env(safe-area-inset-bottom)) !important;
+  }
+}
+@media (max-width: 380px) {
+  .results-grid { gap: 7px !important; }
+  .product-card { min-width: 0 !important; }
+  .agent-widget-window { left: 5px !important; right: 5px !important; width: calc(100vw - 10px) !important; }
 }
