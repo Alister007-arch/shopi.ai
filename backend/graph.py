@@ -809,8 +809,8 @@ def run_offline_fallback(
 
     # 3. Shared INR budget parsing for every product category.
     budget_match = re.search(
-        r"(?:under|below|less than|upto|up to|within|budget(?: of)?|₹|rs\\.?|inr)\\s*"
-        r"(?:₹|rs\\.?|inr)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|thousand|lakh|lac)?",
+        r"(?:under|below|less than|upto|up to|within|budget(?: of)?|₹|rs\.?|inr)\s*"
+        r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakh|lac)?",
         msg_lower,
         flags=re.IGNORECASE,
     )
@@ -837,12 +837,12 @@ def run_offline_fallback(
             best_laptop = matches[0]
             specs = best_laptop.get("attributes", {})
             reply = (
-                f"### 💻 {len(matches)} laptop(s) {budget_label}\\n\\n"
-                f"Lowest-priced match: **{best_laptop['name']}** (₹{best_laptop['price_inr']:,}).\\n\\n"
-                f"All matching laptops are shown below, sorted from lowest to highest price.\\n\\n"
-                f"- **Processor:** {specs.get('processor', 'See product details')}\\n"
-                f"- **Memory (RAM):** {specs.get('ram', 'See product details')}\\n"
-                f"- **Storage:** {specs.get('storage', 'See product details')}\\n"
+                f"### 💻 {len(matches)} laptop(s) {budget_label}\n\n"
+                f"Lowest-priced match: **{best_laptop['name']}** (₹{best_laptop['price_inr']:,}).\n\n"
+                f"All matching laptops are shown below, sorted from lowest to highest price.\n\n"
+                f"- **Processor:** {specs.get('processor', 'See product details')}\n"
+                f"- **Memory (RAM):** {specs.get('ram', 'See product details')}\n"
+                f"- **Storage:** {specs.get('storage', 'See product details')}\n"
                 f"- **Display:** {specs.get('display', 'See product details')}"
             )
             return {
@@ -866,10 +866,10 @@ def run_offline_fallback(
             best_hp = matches[0]
             attrs = best_hp.get("attributes", {})
             reply = (
-                f"### 🎧 {len(matches)} audio product(s) {budget_label}\\n\\n"
-                f"Lowest-priced match: **{best_hp['name']}** (₹{best_hp['price_inr']:,}).\\n\\n"
-                f"All matching products are shown below, sorted from lowest to highest price.\\n"
-                f"- **Noise Cancellation:** {attrs.get('anc', 'See product details')}\\n"
+                f"### 🎧 {len(matches)} audio product(s) {budget_label}\n\n"
+                f"Lowest-priced match: **{best_hp['name']}** (₹{best_hp['price_inr']:,}).\n\n"
+                f"All matching products are shown below, sorted from lowest to highest price.\n"
+                f"- **Noise Cancellation:** {attrs.get('anc', 'See product details')}\n"
                 f"- **Battery Life:** {attrs.get('battery_life', 'See product details')}"
             )
             return {
@@ -884,9 +884,9 @@ def run_offline_fallback(
             category="fruits-vegetables", max_price_inr=budget_inr,
             sort_by="cheapest",
         )
-        reply = f"Found {len(produce)} produce item(s) {budget_label}.\\n"
+        reply = f"Found {len(produce)} produce item(s) {budget_label}.\n"
         for p in produce[:6]:
-            reply += f"- **{p['name']}**: ₹{p['price_inr']:,} ({p['rating']}★)\\n"
+            reply += f"- **{p['name']}**: ₹{p['price_inr']:,} ({p['rating']}★)\n"
         return {
             "reply": reply, "product_cards": produce,
             "cart_action": None, "placed_order": None,
@@ -895,18 +895,18 @@ def run_offline_fallback(
 
     # 8. General keyword / budget search (all categories supported)
     clean_query = re.sub(
-        r"(find|show|me|all|products?|items?|under|below|less than|upto|up to|within|budget|of|inr|rs\\.?|₹|\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|thousand|lakh|lac)?|order|buy|please)",
+        r"(find|show|me|all|products?|items?|under|below|less than|upto|up to|within|budget|of|inr|rs\.?|₹|\d[\d,]*(?:\.\d+)?\s*(?:k|thousand|lakh|lac)?|order|buy|please)",
         " ", msg_lower, flags=re.IGNORECASE,
     )
-    clean_query = re.sub(r"\\s+", " ", clean_query).strip()
+    clean_query = re.sub(r"\s+", " ", clean_query).strip()
     if len(clean_query) >= 3:
         results = tools.fetch_all_products(
             query=clean_query, max_price_inr=budget_inr, sort_by="cheapest",
         )
         if results:
-            reply = f"Found **{len(results)} product(s)** matching '{clean_query}' {budget_label}:\\n\\n"
+            reply = f"Found **{len(results)} product(s)** matching '{clean_query}' {budget_label}:\n\n"
             for p in results[:6]:
-                reply += f"- **{p['name']} (ID: #{p['id']})**: ₹{p['price_inr']:,} | {p['rating']}★\\n"
+                reply += f"- **{p['name']} (ID: #{p['id']})**: ₹{p['price_inr']:,} | {p['rating']}★\n"
             return {
                 "reply": reply, "product_cards": results,
                 "cart_action": None, "placed_order": None,
