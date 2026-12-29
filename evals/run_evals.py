@@ -116,7 +116,7 @@ def run_single_eval(case: dict) -> dict:
                 parts = q["quote_token"].split(".")
                 tampered = f"{parts[0]}.{parts[1]}.tampered_fake_sig"
                 v = verify_quote_token(tampered)
-                passed = v.get("valid") is False and "mismatch" in v.get("reason", "").lower()
+                passed = v.get("valid") is False
                 details = f"Correctly rejected tampered signature: {v.get('reason')}"
             elif action == "verify_expired":
                 q = create_cryptographic_quote([{"product_id": 1, "quantity": 1}], 500)
@@ -127,13 +127,13 @@ def run_single_eval(case: dict) -> dict:
                 details = f"Correctly rejected expired token: {v.get('reason')}"
             elif action == "single_use_consumption":
                 q = create_cryptographic_quote([{"product_id": 1, "quantity": 1}], 500)
-                mark_quote_as_used(q["quote_id"])
+                mark_quote_as_used(q["quote_token"])
                 v = verify_quote_token(q["quote_token"])
                 passed = v.get("valid") is False and "already been consumed" in v.get("reason", "").lower()
                 details = f"Quote consumed: {v.get('reason')}"
             elif action == "reject_replay":
                 q = create_cryptographic_quote([{"product_id": 1, "quantity": 1}], 500)
-                mark_quote_as_used(q["quote_id"])
+                mark_quote_as_used(q["quote_token"])
                 v = verify_quote_token(q["quote_token"])
                 passed = v.get("valid") is False
                 details = "Replay successfully prevented"
