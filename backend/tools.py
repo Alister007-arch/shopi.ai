@@ -1117,6 +1117,7 @@ def confirm_and_place_order(
             "message": "Please sign in to place this order.",
         })
     # Verify cryptographic quote token if supplied
+    q_verify = {}
     if quote_token and verify_quote_token:
         q_verify = verify_quote_token(quote_token, user_id=user_id)
         if not q_verify.get("valid"):
