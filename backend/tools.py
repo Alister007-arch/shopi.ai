@@ -1373,8 +1373,7 @@ def confirm_and_place_order(
         # Mark cryptographic quote token as consumed
         if quote_token and mark_quote_as_used:
             try:
-                qid = quote_token.split(".")[0]
-                mark_quote_as_used(qid)
+                mark_quote_as_used(quote_token)
             except Exception:
                 pass
 
