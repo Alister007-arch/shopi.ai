@@ -4,6 +4,7 @@ Strict authentication, rate limiting, and state machine transitions.
 (NO LLM INSIDE)
 """
 
+import json
 import time
 from collections import defaultdict
 from typing import Optional, List, Dict, Any
