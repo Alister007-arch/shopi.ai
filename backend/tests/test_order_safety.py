@@ -177,7 +177,7 @@ def test_quote_token_replayed_and_expired_rejected(client: TestClient, auth_head
     # 1. Replayed / consumed token is rejected
     q1 = create_cryptographic_quote([{"product_id": 1, "quantity": 1, "unit_price_inr": 299}], total_inr=299)
     token1 = q1["quote_token"]
-    mark_quote_as_used(q1["quote_id"])
+    mark_quote_as_used(token1)
 
     # Directly verify token rejection
     v1 = verify_cryptographic_quote(token1)
