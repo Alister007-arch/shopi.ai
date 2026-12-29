@@ -9,6 +9,8 @@ import threading
 from typing import Optional, List, Dict, Any
 from langchain.tools import tool
 
+logger = logging.getLogger(__name__)
+
 _backend_dir = os.path.dirname(__file__)
 if _backend_dir not in sys.path:
     sys.path.insert(0, _backend_dir)
