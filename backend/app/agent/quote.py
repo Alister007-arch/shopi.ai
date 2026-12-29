@@ -29,6 +29,7 @@ def create_cryptographic_quote(
     total_inr: int,
     target_budget_inr: Optional[float] = None,
     customer_name: str = "Valued Customer",
+    user_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     Issues a cryptographically signed, tamper-proof quote token with 15-minute expiry.
@@ -64,9 +65,9 @@ def create_cryptographic_quote(
         )
     """)
     cursor.execute("""
-        INSERT INTO agent_quotes (quote_token, items_json, total_inr, target_budget_inr, is_confirmed, expires_at)
-        VALUES (?, ?, ?, ?, 0, ?)
-    """, (token, json.dumps(items), total_inr, int(target_budget_inr) if target_budget_inr is not None else None, expires_at))
+        INSERT INTO agent_quotes (quote_token, user_id, items_json, total_inr, target_budget_inr, is_confirmed, expires_at)
+        VALUES (?, ?, ?, ?, ?, 0, ?)
+    """, (token, user_id, json.dumps(items), total_inr, int(target_budget_inr) if target_budget_inr is not None else None, expires_at))
     conn.commit()
     conn.close()
 
@@ -80,7 +81,7 @@ def create_cryptographic_quote(
     }
 
 
-def verify_cryptographic_quote(token: str) -> Dict[str, Any]:
+def verify_cryptographic_quote(token: str, user_id: Optional[int] = None) -> Dict[str, Any]:
     """
     Validates token signature, expiration timestamp, and single-use status.
     Returns quote record if valid, or error dictionary if tampered or expired.
@@ -122,6 +123,10 @@ def verify_cryptographic_quote(token: str) -> Dict[str, Any]:
     if not row:
         conn.close()
         return {"valid": False, "reason": f"Quote {quote_id} not found in database records."}
+
+    if user_id is not None and row["user_id"] != user_id:
+        conn.close()
+        return {"valid": False, "reason": "Quote does not belong to the authenticated user."}
 
     if row["is_confirmed"]:
         conn.close()
