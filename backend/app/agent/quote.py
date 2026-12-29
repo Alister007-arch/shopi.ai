@@ -12,8 +12,10 @@ import uuid
 import sqlite3
 from typing import Dict, Any, List, Optional
 import backend.tools as tools
+from backend.app.config import settings
 
-QUOTE_SECRET = os.getenv("SECRET_KEY", "moss-production-cryptographic-quote-secret-2026").encode("utf-8")
+# Reuse the application's configured signing secret; never ship a public fallback.
+QUOTE_SECRET = settings.SECRET_KEY.encode("utf-8")
 QUOTE_EXPIRY_SECONDS = 900  # 15 minutes
 
 
@@ -115,7 +117,7 @@ def verify_cryptographic_quote(token: str) -> Dict[str, Any]:
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    cursor.execute("SELECT * FROM agent_quotes WHERE quote_token LIKE ?", (f"{quote_id}%",))
+    cursor.execute("SELECT * FROM agent_quotes WHERE quote_token = ?", (token,))
     row = cursor.fetchone()
     if not row:
         conn.close()
@@ -148,11 +150,11 @@ def verify_cryptographic_quote(token: str) -> Dict[str, Any]:
     }
 
 
-def mark_quote_as_used(quote_id: str):
-    """Marks quote token as consumed to prevent replay attacks."""
+def mark_quote_as_used(token: str):
+    """Marks the exact quote token as consumed to prevent replay attacks."""
     conn = tools.get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("UPDATE agent_quotes SET is_confirmed = 1 WHERE quote_token LIKE ?", (f"{quote_id}%",))
+    cursor.execute("UPDATE agent_quotes SET is_confirmed = 1 WHERE quote_token = ? AND is_confirmed = 0", (token,))
     conn.commit()
     conn.close()
 
