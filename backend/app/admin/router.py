@@ -107,7 +107,7 @@ def get_store_metrics():
     # 4. Average Review Rating
     cursor.execute("SELECT AVG(rating) as avg_rating, COUNT(*) as review_count FROM reviews")
     rev_stats = cursor.fetchone()
-    avg_rating = round(rev_stats["avg_rating"] or 4.8, 2)
+    avg_rating = round(float(rev_stats["avg_rating"]), 2) if rev_stats["avg_rating"] is not None else None
     review_count = rev_stats["review_count"] or 0
 
     conn.close()
@@ -117,10 +117,10 @@ def get_store_metrics():
     default_llm_mode = "Deterministic tool and safety suite"
 
     eval_summary = {
-        "passed_count": 60,
-        "total_count": 60,
-        "pass_pct": 100.0,
-        "duration_seconds": 1.25,
+        "passed_count": 0,
+        "total_count": 0,
+        "pass_pct": 0.0,
+        "duration_seconds": 0.0,
         "is_mock_llm": True,
         "llm_mode": default_llm_mode,
     }
@@ -130,12 +130,12 @@ def get_store_metrics():
             with open(eval_report_path, "r", encoding="utf-8") as f:
                 saved = json.load(f)
                 eval_summary.update({
-                    "passed_count": saved.get("passed_count", 60),
-                    "total_count": saved.get("total_count", 60),
-                    "pass_pct": saved.get("pass_pct", 100.0),
-                    "duration_seconds": saved.get("duration_seconds", 1.25),
-                    "is_mock_llm": saved.get("is_mock_llm", not is_live),
-                    "llm_mode": saved.get("llm_mode", llm_mode),
+                    "passed_count": saved.get("passed_count", 0),
+                    "total_count": saved.get("total_count", 0),
+                    "pass_pct": saved.get("pass_pct", 0.0),
+                    "duration_seconds": saved.get("duration_seconds", 0.0),
+                    "is_mock_llm": saved.get("is_mock_llm", True),
+                    "llm_mode": saved.get("llm_mode", default_llm_mode),
                 })
         except Exception:
             pass
