@@ -1033,6 +1033,7 @@ def prepare_order_bundle(
                 total_inr=total_inr,
                 target_budget_inr=target_budget_inr,
                 customer_name=customer_name,
+                user_id=int(user_id) if user_id and int(user_id) > 0 else None,
             )
         except Exception:
             pass
@@ -1117,7 +1118,7 @@ def confirm_and_place_order(
         })
     # Verify cryptographic quote token if supplied
     if quote_token and verify_quote_token:
-        q_verify = verify_quote_token(quote_token)
+        q_verify = verify_quote_token(quote_token, user_id=user_id)
         if not q_verify.get("valid"):
             return json.dumps({
                 "status": "error",
@@ -1135,6 +1136,18 @@ def confirm_and_place_order(
 
     if not items_list:
         return json.dumps({"status": "error", "message": "Cannot checkout empty cart."})
+
+    if quote_token and q_verify.get("valid"):
+        def _quote_lines(rows):
+            return sorted(
+                [(int(x.get("product_id") or x.get("id")), int(x.get("quantity", 1))) for x in rows],
+                key=lambda pair: pair[0],
+            )
+        try:
+            if _quote_lines(items_list) != _quote_lines(q_verify.get("items", [])):
+                return json.dumps({"status": "error", "error_type": "quote_items_mismatch", "message": "Checkout items do not match the signed quote."})
+        except (TypeError, ValueError):
+            return json.dumps({"status": "error", "error_type": "quote_items_mismatch", "message": "Invalid items in signed quote."})
 
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -1216,6 +1229,18 @@ def confirm_and_place_order(
     try:
         # Use BEGIN IMMEDIATE to acquire write lock immediately and prevent concurrent race conditions
         cursor.execute("BEGIN IMMEDIATE")
+
+        # Atomically consume a quote in the SAME transaction as order creation.
+        # If order creation fails, rollback restores the quote to unused state.
+        if quote_token:
+            cursor.execute(
+                "UPDATE agent_quotes SET is_confirmed = 1 WHERE quote_token = ? AND user_id = ? AND is_confirmed = 0",
+                (quote_token, user_id),
+            )
+            if cursor.rowcount != 1:
+                conn.rollback()
+                conn.close()
+                return json.dumps({"status": "error", "error_type": "quote_already_used_or_not_owned", "message": "Quote is already used or does not belong to this account. Please prepare a new quote."})
 
         # Validate stock and calculate authoritative total
         validated_items = []
@@ -1308,6 +1333,11 @@ def confirm_and_place_order(
         total_inr = subtotal_inr + delivery_inr
         total_usd = round(subtotal_usd + delivery_usd, 2)
 
+        if quote_token and total_inr != int(q_verify.get("total_inr", -1)):
+            conn.rollback()
+            conn.close()
+            return json.dumps({"status": "error", "error_type": "quote_total_mismatch", "message": "Current checkout total does not match the signed quote. Please prepare a fresh quote."})
+
         # Enforce budget in code: refuse if bundle total > budget unless explicitly approved
         if target_budget_inr is not None and total_inr > target_budget_inr and not budget_approved:
             conn.rollback()
@@ -1370,13 +1400,6 @@ def confirm_and_place_order(
 
         conn.commit()
         conn.close()
-
-        # Mark cryptographic quote token as consumed
-        if quote_token and mark_quote_as_used:
-            try:
-                mark_quote_as_used(quote_token)
-            except Exception:
-                pass
 
         return json.dumps({
             "status": "success",
