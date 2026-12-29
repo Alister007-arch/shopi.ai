@@ -247,9 +247,19 @@ def test_recommend_and_search_category_aware(test_db_path):
 
     # Strict isolation: Asking for grocery category must NOT return laptops
     raw_grocery_only = tools.search_products.invoke({"category": "honey"})
-    grocery_only_data = json.loads(raw_grocery_only)
-    for p in grocery_only_data:
-        assert "laptop" not in p["category"].lower()
+    grocery_only_payload = json.loads(raw_grocery_only)
+
+    # search_products returns a list when matches exist and a structured
+    # not_found object when no products match the supplied category.
+    if isinstance(grocery_only_payload, dict):
+        assert grocery_only_payload.get("status") == "not_found"
+        grocery_only_data = grocery_only_payload.get("results", [])
+    else:
+        grocery_only_data = grocery_only_payload
+
+    assert isinstance(grocery_only_data, list)
+    for product in grocery_only_data:
+        assert "laptop" not in product["category"].lower()
 
 
 def test_compare_products_category_comparison(test_db_path):
